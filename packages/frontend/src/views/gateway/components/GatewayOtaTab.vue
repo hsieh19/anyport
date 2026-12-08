@@ -31,13 +31,24 @@ defineProps<{
           <input v-model="ctx.form.otaApi" placeholder="https://your-firmware-worker.workers.dev" />
         </div>
         <div class="form-item" style="display: flex; align-items: flex-end; gap: 8px; flex-wrap: wrap">
-          <button class="btn-sm" @click="ctx.checkOta">检查固件更新</button>
-          <button v-if="ctx.otaFound.value" class="btn-sm btn-success" @click="ctx.doOta">
-            立即升级固件{{ ctx.otaVersion.value ? ` (v${ctx.otaVersion.value})` : '' }}
+          <button class="btn-sm" :disabled="!ctx.isOnline.value || ctx.otaUploading.value" @click="ctx.checkOta">
+            检查固件更新
+          </button>
+          <button
+            v-if="ctx.otaFound.value"
+            class="btn-sm btn-success"
+            :disabled="ctx.otaUploading.value"
+            @click="ctx.doOta"
+          >
+            {{
+              ctx.otaUploading.value
+                ? `升级中 ${ctx.otaUploadProgress.value}%`
+                : `下载并升级固件${ctx.otaVersion.value ? ` (v${ctx.otaVersion.value})` : ''}`
+            }}
           </button>
           <button
             class="btn-sm btn-danger"
-            :disabled="!ctx.isOnline.value || !ctx.otaCanRollback.value"
+            :disabled="!ctx.isOnline.value || !ctx.otaCanRollback.value || ctx.otaUploading.value"
             :title="
               !ctx.isOnline.value
                 ? '请先连接网关'
@@ -54,6 +65,32 @@ defineProps<{
                   ? '一键回滚备用固件 (无备用分区)'
                   : '一键回滚备用固件'
             }}
+          </button>
+        </div>
+      </div>
+      <div class="grid-2" style="margin-bottom: 12px; padding-top: 10px; border-top: 1px dashed var(--color-border)">
+        <div class="form-item">
+          <label>本地固件文件上传升级 (.bin)</label>
+          <input
+            type="file"
+            accept=".bin"
+            :disabled="!ctx.isOnline.value || ctx.otaUploading.value"
+            @change="ctx.onSelectLocalFirmware"
+          />
+          <div v-if="ctx.localFirmwareError.value" style="color: #ef4444; font-size: 12px; margin-top: 4px">
+            {{ ctx.localFirmwareError.value }}
+          </div>
+          <div v-else-if="ctx.localFirmwareFile.value" style="color: #10b981; font-size: 12px; margin-top: 4px">
+            已校验镜像: {{ ctx.localFirmwareFile.value.name }} ({{ (ctx.localFirmwareFile.value.size / 1024).toFixed(1) }} KB)
+          </div>
+        </div>
+        <div class="form-item" style="display: flex; align-items: flex-end; gap: 8px">
+          <button
+            class="btn-sm btn-success"
+            :disabled="!ctx.isOnline.value || !ctx.localFirmwareFile.value || ctx.otaUploading.value"
+            @click="ctx.uploadLocalFirmware"
+          >
+            {{ ctx.otaUploading.value ? `正在上传 ${ctx.otaUploadProgress.value}%` : '上传本地固件并升级' }}
           </button>
         </div>
       </div>

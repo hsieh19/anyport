@@ -26,7 +26,7 @@ export function useModbusActions(state: ReturnType<typeof useModbusState>, lates
   };
 
   // ✅ 监听日志，捕获 RX 响应并匹配 TX 上下文（原始逻辑）
-  watch(() => deviceStore.modbusLogs.length, () => {
+  watch(() => deviceStore.modbusLogs[0]?.id, () => {
     const latestLog = deviceStore.modbusLogs[0];
     if (!latestLog || latestLog.direction !== 'rx' || !state.lastSentContext.value) return;
 

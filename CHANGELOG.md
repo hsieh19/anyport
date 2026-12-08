@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.4.1] - 2026-12-08
+
+### Added
+
+- **控制台本地固件上传升级 (`GatewayOtaTab.vue`, `useGatewayConsole.ts`)**:
+  - 在「固件维护与 OTA」页新增本地 `.bin` 固件选择与上传升级入口，浏览器侧先校验 `0xE9` 与 `ESP_APP_DESC_MAGIC_WORD` 镜像头（防止误选 bootloader 或合并镜像），再通过 `multipart/form-data` 流式推送至网关 `/api/ota/upload`。
+  - 支持基于 `XMLHttpRequest` 的上传进度显示与固件写入重启后自动重连轮询。
+
+### Changed
+
+- **OTA 检查与下载改为控制台代理 (`useGatewayConsole.ts`)**:
+  - `checkOta` 由控制台直接请求配置中的 `otaApi`（`${otaApi}/api/ota/check?project=anyport&chip=ESP32C3`），不再依赖网关设备连接外网；`doOta` 由控制台下载 `.bin` 并附带 `md5` 参数流式推送至网关，兼容纯内网/无 WiFi 的有线网关升级。
+- **Bridge HTTP 代理兼容大文件 OTA (`tools/anyport-bridge/main.go`)**:
+  - 将 `/proxy` 上游请求超时从 `8s` 放宽至 `120s`，并透传上游响应 `Content-Type`（不再强制覆写为 JSON），避免公网 HTTPS 穿透代理推送大固件时超时或响应头失真。
+
+### Fixed
+
+- **Modbus 轮询计数满 250 次后响应失效 (`collectionStore.ts`, `useModbusActions.ts`)**:
+  - 修复 `modbusLogs` 达到 500 条上限后数组长度恒定导致 `watch(() => deviceStore.modbusLogs.length)` 不再触发的问题，改为监听队首日志唯一 `id`（`deviceStore.modbusLogs[0]?.id`）。
+
 ## [1.4.0] - 2026-11-25
 
 ### Added

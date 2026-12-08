@@ -227,7 +227,7 @@ export const useCollectionStore = defineStore('collection', () => {
 
     // --- Watchers ---
 
-    watch(() => deviceStore.modbusLogs.length, () => {
+    watch(() => deviceStore.modbusLogs[0]?.id, () => {
         if (!isCollecting.value || !pendingRequest) return;
 
         const latestLog = deviceStore.modbusLogs[0];
