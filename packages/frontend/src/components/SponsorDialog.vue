@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { DOMAINS } from "../config/domains";
+
 interface Props {
   show: boolean;
 }
@@ -14,7 +16,7 @@ const handleImageProtection = (e: Event) => {
   e.preventDefault();
 };
 
-const workerBase = "https://update.anyport.one";
+const workerBase = DOMAINS.update;
 const rewardImgUrl = `${workerBase}/anyport/reward.png`;
 
 function handleDownload(ver: "anyport" | "bridge" = "anyport") {
@@ -40,7 +42,7 @@ function handleClose() {
 }
 
 function openFlasher() {
-  window.open("https://flash.anyport.one", "_blank");
+  window.open(DOMAINS.flash, "_blank");
 }
 </script>
 

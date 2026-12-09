@@ -11,7 +11,9 @@ export interface CloudMqttConfigPayload {
   gatewayId?: string;
 }
 
-const CLOUD_CONFIG_ENDPOINT = 'https://update.anyport.one/anyport/mqtt-config';
+import { DOMAINS } from '../config/domains';
+
+const CLOUD_CONFIG_ENDPOINT = `${DOMAINS.update}/anyport/mqtt-config`;
 
 /**
  * 根据提取码从云端拉取 MQTT 接入配置
