@@ -4,6 +4,12 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: '发布版本号（如 v1.4.2；留空则自动读取 package.json 版本）'
+        required: false
+        type: string
 
 jobs:
   build-and-release:
@@ -32,6 +38,8 @@ jobs:
         run: pnpm install
 
       - name: Build Frontend
+        env:
+          VITE_ROOT_DOMAIN: ${{ vars.VITE_ROOT_DOMAIN }}
         run: pnpm --filter frontend build
 
       - name: Set up Go
@@ -57,9 +65,25 @@ jobs:
           GOOS=windows GOARCH=amd64 go build -ldflags="-s -w" -o ../../anyport.exe main.go
           cd ../..
 
-      - name: Get version from tag
+      - name: Resolve version
         id: get_version
-        run: echo "VERSION=${GITHUB_REF#refs/tags/}" >> $GITHUB_OUTPUT
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            INPUT_VER="${{ inputs.version }}"
+            if [ -n "$INPUT_VER" ]; then
+              VERSION="$INPUT_VER"
+            else
+              PKG_VER=$(node -p "require('./package.json').version")
+              VERSION="v$PKG_VER"
+            fi
+          else
+            VERSION="${GITHUB_REF#refs/tags/}"
+          fi
+          case "$VERSION" in
+            v*) ;;
+            *) VERSION="v$VERSION" ;;
+          esac
+          echo "VERSION=$VERSION" >> $GITHUB_OUTPUT
 
       - name: Extract Changelog segment
         id: extract_changelog
@@ -97,6 +121,8 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.get_version.outputs.VERSION }}
+          name: ${{ steps.get_version.outputs.VERSION }}
           body_path: release_body.txt
           files: |
             anyport.exe

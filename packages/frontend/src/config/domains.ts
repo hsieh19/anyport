@@ -1,8 +1,10 @@
 /**
  * 外部服务域名与基础地址统一配置
- * 如需更换主域名，只需修改 ROOT_DOMAIN 即可
+ * 优先读取构建期环境变量 VITE_ROOT_DOMAIN（可在 Cloudflare Pages / GitHub Actions 中配置）
+ * 未配置时默认使用 anyport.cc
  */
-export const ROOT_DOMAIN = "anyport.cc";
+export const ROOT_DOMAIN =
+  import.meta.env.VITE_ROOT_DOMAIN?.trim() || "anyport.cc";
 
 export const DOMAINS = {
   update: `https://update.${ROOT_DOMAIN}`,
