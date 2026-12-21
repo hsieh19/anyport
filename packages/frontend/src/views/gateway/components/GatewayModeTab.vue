@@ -3,6 +3,7 @@ import { MODE_DESCS } from '../types';
 import type { GatewayConsoleContext } from '../composables/useGatewayConsole';
 import GatewaySimPanel from './GatewaySimPanel.vue';
 import GatewayMonitorPanel from './GatewayMonitorPanel.vue';
+import GatewayScanPanel from './GatewayScanPanel.vue';
 
 defineProps<{
   ctx: GatewayConsoleContext;
@@ -23,6 +24,7 @@ defineProps<{
             <option :value="4">4 - 总线监听与质量诊断 (被动嗅探)</option>
             <option :value="5">5 - 以太网-WiFi 桥接模式 (网段中转)</option>
             <option :value="6">6 - 双主站中继网关模式 (硬件防碰撞)</option>
+            <option :value="7">7 - 寄存器扫描模式 (RTU/TCP 非侵入探测)</option>
           </select>
         </div>
         <div class="form-item">
@@ -307,5 +309,8 @@ defineProps<{
         </div>
       </div>
     </div>
+
+    <!-- 模式 7: 寄存器扫描 -->
+    <GatewayScanPanel :ctx="ctx" />
   </div>
 </template>

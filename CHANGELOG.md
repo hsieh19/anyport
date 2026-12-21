@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.4.2] - 2026-12-21
+
+### Added
+
+- **网关控制台新增 Mode 7 寄存器扫描模式 (`GatewayScanPanel.vue`, `GatewayModeTab.vue`, `useGatewayConsole.ts`, `types.ts`)**:
+  - 新增 `GatewayScanPanel.vue` 面板组件，采用左右等高分栏布局（左侧参数配置、右侧结果展示内部滚动），顶部集成启动/停止/刷新按钮与实时进度条。
+  - 支持 **Modbus RTU**（复用当前 RS485 通道）与 **Modbus TCP**（支持目标 IP / 端口与 Auto / W5500 / WiFi 网络链路选择）双传输协议。
+  - 支持 **从站 ID 扫描**（1..247 在线设备探测，禁用无关探测字段并支持一键跳转填充从站 ID）与 **只读寄存器扫描**（`FC01`~`FC04`、批量读取、自适应探测、默认 `350ms` 超时）。
+  - 明确标注协议地址为 **Base 0**，支持结果关键字过滤与 **CSV 导出**，并对接 `/api/scan/start`、`/api/scan/stop`、`/api/scan/status`、`/api/scan/result` 接口。
+
 ## [1.4.1] - 2026-12-08
 
 ### Added

@@ -10,6 +10,7 @@ export const MODE_NAMES: Record<number, string> = {
   4: '总线监听诊断',
   5: '以太网桥接',
   6: '双主站中继',
+  7: '寄存器扫描',
 };
 
 export const MODE_DESCS: Record<number, string> = {
@@ -20,6 +21,7 @@ export const MODE_DESCS: Record<number, string> = {
   4: '纯被动高阻态嗅探 RS485 总线报文，自动配对主从应答并分析丢包率、CRC 误码与响应延时',
   5: '跨物理介质（WiFi ↔ W5500 硬以太网）的 TCP / UDP 网络流量双向中转桥接',
   6: '两路物理 485 硬件隔离，实现防碰撞的双主站调度',
+  7: '非侵入主动扫描 Modbus RTU / TCP 在线从站 ID 及只读寄存器数值，并保留最近一次扫描结果',
 };
 
 export const BAUD_RATES = [
@@ -46,6 +48,35 @@ export interface MonitorLogItem {
   fc: number;
   rtt: number;
   hex: string;
+}
+
+export interface ScanSlaveItem {
+  id: number;
+  rtt: number;
+  exc: number;
+}
+
+export interface ScanRegisterItem {
+  addr: number;
+  val: number;
+  fc: number;
+}
+
+export interface ScanStatus {
+  state: 'idle' | 'running' | 'completed' | 'stopped' | 'error';
+  protocol: number;
+  scanType: number;
+  totalSteps: number;
+  doneSteps: number;
+  percent: number;
+  currentTarget: number;
+  elapsedMs: number;
+  timeoutCount: number;
+  errorCount: number;
+  truncated: boolean;
+  errorMessage: string;
+  slaveCount: number;
+  registerCount: number;
 }
 
 export interface GatewaySysStatus {
