@@ -27,6 +27,13 @@ export interface ConnectionConfig {
         clientId?: string;
         deviceId?: string;
     };
+    bridge?: {
+        protocol: 'tcp' | 'udp' | 'rtu';
+        tcpTarget: {
+            ip: string;
+            port: number;
+        };
+    };
 }
 
 export interface ITransportAdapter {

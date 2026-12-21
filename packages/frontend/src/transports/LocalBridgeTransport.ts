@@ -34,11 +34,11 @@ export class LocalBridgeTransport implements ITransportAdapter {
     }
 
     async connect(config: ConnectionConfig): Promise<void> {
-        const cfg = config as any;
-        if (cfg?.tcpTarget?.ip) {
-            this.setTarget(cfg.tcpTarget.ip, cfg.tcpTarget.port || 502);
+        const bridgeCfg = config.bridge;
+        if (bridgeCfg?.tcpTarget?.ip) {
+            this.setTarget(bridgeCfg.tcpTarget.ip, bridgeCfg.tcpTarget.port || 502);
             // 改进识别逻辑：仅当明确指定为 'tcp' 时才走 TCP，否则默认 UDP (BACnet/Modbus RTU over Bridge)
-            this.protocol = cfg.protocol === 'tcp' ? 'tcp' : 'udp';
+            this.protocol = bridgeCfg.protocol === 'tcp' ? 'tcp' : 'udp';
         } else {
             this.protocol = 'udp';
         }

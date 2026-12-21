@@ -3,6 +3,7 @@ go 1.22
 use (
 	./tools/anyport
 	./tools/anyport-bridge
+	./tools/bridgecore
 )
 
 

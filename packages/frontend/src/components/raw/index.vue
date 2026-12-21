@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, watch, computed } from 'vue';
+import { ref, onMounted, onActivated, onBeforeUnmount, watch, computed } from 'vue';
 import { useDeviceStore } from '@/stores/deviceStore';
 import { ProtocolType } from '@shared/types/protocol.types';
 import ConnectionHeader from '../shared/ConnectionHeader.vue';
@@ -20,8 +20,11 @@ const intervalMs = ref(1000);
 const isLooping = ref(false);
 let loopTimer: number | null = null;
 
-// 生命周期：进入组件时切换协议为 RAW
+// 生命周期：进入或从 keep-alive 激活组件时切换协议为 RAW
 onMounted(() => {
+  deviceStore.setProtocol(ProtocolType.HEX_RAW);
+});
+onActivated(() => {
   deviceStore.setProtocol(ProtocolType.HEX_RAW);
 });
 

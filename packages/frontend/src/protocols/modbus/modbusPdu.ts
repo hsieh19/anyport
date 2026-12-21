@@ -102,10 +102,12 @@ export function decodeModbusReadPayload(
   switch (functionCode) {
     case ModbusFunctionCode.READ_COILS:
     case ModbusFunctionCode.READ_DISCRETE_INPUTS: {
-      const byteCount = data[byteCountOffset]!;
+      const byteCount = data[byteCountOffset] ?? 0;
+      const available = Math.max(0, data.length - (byteCountOffset + 1));
+      const safeCount = Math.min(byteCount, available);
       const coils: boolean[] = [];
       const dataStart = byteCountOffset + 1;
-      for (let i = 0; i < byteCount; i++) {
+      for (let i = 0; i < safeCount; i++) {
         for (let bit = 0; bit < 8; bit++) {
           coils.push((data[dataStart + i]! & (1 << bit)) !== 0);
         }
@@ -115,10 +117,13 @@ export function decodeModbusReadPayload(
 
     case ModbusFunctionCode.READ_HOLDING_REGISTERS:
     case ModbusFunctionCode.READ_INPUT_REGISTERS: {
-      const byteCount = data[byteCountOffset]!;
+      const byteCount = data[byteCountOffset] ?? 0;
+      const available = Math.max(0, data.length - (byteCountOffset + 1));
+      const safeBytes = Math.min(byteCount, available);
       const registers: number[] = [];
       const dataStart = byteCountOffset + 1;
-      for (let i = 0; i < byteCount / 2; i++) {
+      const regCount = Math.floor(safeBytes / 2);
+      for (let i = 0; i < regCount; i++) {
         registers.push((data[dataStart + i * 2]! << 8) | data[dataStart + 1 + i * 2]!);
       }
       return { registers };

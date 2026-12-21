@@ -1,5 +1,42 @@
 # Changelog
 
+## [1.5.0] - 2026-12-22
+
+### Added
+
+- **全新独立 MQTT 调试工具 (`components/mqtt/`, `stores/mqttDebuggerStore.ts`, `services/mqttClientManager.ts`)**:
+  - 启用侧边栏「MQTT 调试」入口，参考 MQTTX 打造多连接通用 MQTT 客户端，与网关专属通道彻底解耦。
+  - 支持多连接后台保活、IndexedDB 持久化配置与密码（升级至 `DB_VERSION = 5`，含 300ms 防抖落盘与一键清除密码）、云端提取码一键填充、以及三点菜单（复制/删除）管理。
+  - 支持订阅列表管理（彩色标签、QoS 0/1/2、点击按 `+` / `#` 通配符过滤消息、网络闪断自动重连并恢复订阅）。
+  - 支持气泡式消息流（原始字节 `Uint8Array` 无损存储、`Plaintext / JSON / Hex / Base64` 实时切换、方向/关键词过滤、点击 Topic 回填与一键复制）。
+  - 支持底部发布栏（QoS/Retain/JSON 美化、发送历史翻页、发送成功 Toast 提示、「发送后清空」记忆开关、`Ctrl + Enter` 发送及顶部正向拖拽调整输入区高度）。
+- **Go 网桥原生 MQTT TCP/TLS 隧道 (`tools/bridgecore/mqtt_tcp.go`)**:
+  - 在本地网桥与单文件客户端新增 `/mqtt-tcp` 二进制 WebSocket-to-TCP/TLS 透传端点，协商 `mqtt` / `mqttv3.1` 子协议，使浏览器可直接调试原生 `mqtt://` (1883) 与 `mqtts://` (8883) Broker。
+- **核心协议与网桥自动化单元测试**:
+  - 补充前端 Vitest 单元测试（6 个测试文件 / 25 个用例），覆盖 Modbus CRC-16、RTU/TCP 编解码、4 种字节序、Modicon 5/6 位寻址、BACnet CRC 与 `BitString` 解析、HEX/错误翻译及 MQTT 编解码与通配符匹配。
+  - 补充 Go `bridgecore` 单元测试（HTTP 代理转发、10 路并发 Probe 写锁安全、TCP 断线重连与 `/mqtt-tcp` 双向二进制透传）。
+
+### Changed
+
+- **Go 双端网桥共享重构 (`tools/bridgecore/`)**:
+  - 抽离公共模块 `tools/bridgecore` 并纳入 `go.work`，消除 `tools/anyport` 与 `tools/anyport-bridge` 约 250 行重复的 WebSocket / TCP / UDP / HTTP 代理代码，双端入口精简为薄壳。
+- **网关控制台核心逻辑拆分 (`views/gateway/`)**:
+  - 将 1,393 行的 `useGatewayConsole.ts` 按领域拆分为 `gatewayApi.ts`、`useGatewaySim.ts`、`useGatewayMonitor.ts`、`useGatewayScan.ts`、`useGatewayOta.ts` 与轻量编排层，保持 `GatewayConsoleContext` 契约完全兼容。
+- **传输层类型收口与安全加固**:
+  - 在 `@anyport/shared` 的 `ConnectionConfig` 中补充 `bridge` 类型定义，消除 `LocalBridgeTransport` 与 `deviceStore` 中的 `as any` 强转；`MqttTransport` 升级为 `pendingSessions` 集合严格匹配响应，避免并发 Ping 与请求互盖。
+  - 为 `renderMarkdown` 与 OTA 状态展示增加 HTML 清洗与转义，防止 XSS 注入风险。
+
+### Fixed
+
+- **Go 网桥并发与代理缺陷修复 (`tools/bridgecore/server.go`)**:
+  - 同步 `anyport.exe` 缺失的 `/proxy` 120s 超时与上游 `Content-Type` 透传，修复单文件客户端代理上传大固件超时问题。
+  - 为 `gorilla/websocket` 连接增加独立写锁（`wsClient.writeMu`），消除多协程并发写入触发 panic 的隐患，并将 `handleProbe` 改为异步执行避免阻塞会话读循环。
+  - 修复 TCP 读协程超时退出后未清理 `sessionConns` 映射导致 15s 空闲后首帧必败的问题。
+- **Modbus / Raw / BACnet 前端协议与交互缺陷修复**:
+  - 修复 `useModbusActions.ts` 在 Modbus TCP 模式下按 RTU 偏移解析响应功能码导致 Toast 错位的问题，补充 Toast 定时器防抖、自动解锁 `useBase1` 地址偏移，并将区块预读由 `setTimeout(800)` 改为响应式事件监听与异常安全清理。
+  - 修复串口透传面板在 `<keep-alive>` 切回时未触发 `onActivated` 切换 `HEX_RAW` 协议的问题。
+  - 修复 `BacnetService.ts` 中 `BitString` 类型硬编码返回值的解析缺陷，按 ASHRAE 135 规范正确解码位串与 unused bits。
+
 ## [1.4.2] - 2026-12-21
 
 ### Added

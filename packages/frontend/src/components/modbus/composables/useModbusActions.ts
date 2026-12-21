@@ -18,14 +18,19 @@ export function useModbusActions(state: ReturnType<typeof useModbusState>, lates
   const deviceStore = useDeviceStore();
   const collectionStore = useCollectionStore();
 
+  let toastTimer: number | null = null;
   const showToast = (message: string, type: 'success' | 'error' | 'info' = 'success') => {
     state.toast.value = { show: true, message, type };
-    setTimeout(() => {
+    if (toastTimer !== null) {
+      window.clearTimeout(toastTimer);
+    }
+    toastTimer = window.setTimeout(() => {
       state.toast.value.show = false;
+      toastTimer = null;
     }, 3000);
   };
 
-  // ✅ 监听日志，捕获 RX 响应并匹配 TX 上下文（原始逻辑）
+  // ✅ 监听日志，捕获 RX 响应并匹配 TX 上下文（兼容 Modbus RTU 与 TCP）
   watch(() => deviceStore.modbusLogs[0]?.id, () => {
     const latestLog = deviceStore.modbusLogs[0];
     if (!latestLog || latestLog.direction !== 'rx' || !state.lastSentContext.value) return;
@@ -33,25 +38,26 @@ export function useModbusActions(state: ReturnType<typeof useModbusState>, lates
     const now = Date.now();
     if (now - state.lastSentContext.value.time > 2000) return;
 
-    const hexs = latestLog.hex.split(' ');
-    const resFCHex = hexs[1] || '00';
-    const resFC = parseInt(resFCHex, 16);
-    const sentFC = state.lastSentContext.value.fc;
+    const parsed = latestLog.parsed as {
+      success?: boolean;
+      functionCode?: number;
+      isException?: boolean;
+      exceptionCode?: number;
+      error?: string;
+    } | undefined;
+    if (!parsed || parsed.functionCode === undefined) return;
 
-    if (resFC === sentFC) {
-      showToast(`指令执行成功 (FC ${sentFC.toString(16).toUpperCase()})`, 'success');
+    const sentFC = state.lastSentContext.value.fc;
+    if (parsed.functionCode !== sentFC) return;
+
+    if (parsed.isException) {
+      const codeHex = parsed.exceptionCode !== undefined
+        ? `0x${parsed.exceptionCode.toString(16).toUpperCase().padStart(2, '0')}`
+        : '';
+      showToast(`设备返回异常: ${parsed.error || '未知错误'}${codeHex ? `(${codeHex})` : ''}`, 'error');
       state.lastSentContext.value = null;
-    } else if (resFC === sentFC + 0x80) {
-      const errorCode = hexs[2] || '00';
-      const errorMap: Record<string, string> = {
-        '01': '非法功能代码',
-        '02': '非法数据地址',
-        '03': '非法数据值',
-        '04': '从站设备故障',
-        '05': '确认后无法执行',
-        '06': '从站忙',
-      };
-      showToast(`设备返回异常: ${errorMap[errorCode] || '未知错误'}(0x${errorCode})`, 'error');
+    } else if (parsed.success) {
+      showToast(`指令执行成功 (FC ${sentFC.toString(16).toUpperCase()})`, 'success');
       state.lastSentContext.value = null;
     }
   });
@@ -96,13 +102,17 @@ export function useModbusActions(state: ReturnType<typeof useModbusState>, lates
     return allRegs;
   }
 
+  const getCurrentProtocol = () =>
+    deviceStore.modbusMode === 'tcp' ? ProtocolType.MODBUS_TCP : ProtocolType.MODBUS_RTU;
+
   // ✅ 实际执行写入（由弹窗确认后调用）
   async function executeActualWrite() {
     try { collectionStore?.pauseForManual?.(); } catch(e) {}
     state.isWriteConfirmShow.value = false;
     const reg = state.currentRegisterObj.value;
     const physicalAddress = state.useBase1.value ? Math.max(0, state.startAddress.value - 1) : state.startAddress.value;
-    
+    const protocol = getCurrentProtocol();
+
     // ✅ 自动解锁逻辑
     if (state.runMode.value === 'auto' && reg?.unlock_required && state.selectedProfile.value) {
       const unlockCfg = reg.unlock_required;
@@ -110,9 +120,10 @@ export function useModbusActions(state: ReturnType<typeof useModbusState>, lates
       if (unlockTargetReg) {
         console.log(`[Modbus] 正在自动解锁: ${unlockCfg.target}`);
         const unlockRawVal = typeof unlockCfg.value === 'string' && unlockCfg.value.startsWith('0x') ? parseInt(unlockCfg.value, 16) : Number(unlockCfg.value);
-        const unlockPhysicalAddr = getModbusOffset(String(unlockTargetReg.addr || 0), String(ModbusFunctionCode.WRITE_SINGLE_REGISTER));
+        const unlockLogicOffset = getModbusOffset(String(unlockTargetReg.addr || 0), String(ModbusFunctionCode.WRITE_SINGLE_REGISTER));
+        const unlockPhysicalAddr = state.useBase1.value ? Math.max(0, unlockLogicOffset - 1) : unlockLogicOffset;
         await deviceStore.sendCommand({
-          protocol: ProtocolType.MODBUS_RTU,
+          protocol,
           slaveAddress: state.slaveAddress.value,
           functionCode: ModbusFunctionCode.WRITE_SINGLE_REGISTER,
           startAddress: unlockPhysicalAddr,
@@ -132,7 +143,7 @@ export function useModbusActions(state: ReturnType<typeof useModbusState>, lates
     state.lastSentContext.value = { fc: state.functionCode.value, addr: physicalAddress, time: Date.now() };
 
     const command: ModbusRtuCommand = {
-      protocol: ProtocolType.MODBUS_RTU,
+      protocol,
       slaveAddress: state.slaveAddress.value,
       functionCode: state.functionCode.value,
       startAddress: physicalAddress,
@@ -181,7 +192,7 @@ export function useModbusActions(state: ReturnType<typeof useModbusState>, lates
     if (isRead) {
       state.lastSentContext.value = { fc: state.functionCode.value, addr: physicalAddress, time: Date.now() };
       await deviceStore.sendCommand({
-        protocol: ProtocolType.MODBUS_RTU,
+        protocol: getCurrentProtocol(),
         slaveAddress: state.slaveAddress.value,
         functionCode: state.functionCode.value,
         startAddress: physicalAddress,
@@ -211,7 +222,7 @@ export function useModbusActions(state: ReturnType<typeof useModbusState>, lates
         : ['float32', 'int32', 'uint32'].includes(state.manualDataType.value);
 
       await deviceStore.sendCommand({
-        protocol: ProtocolType.MODBUS_RTU,
+        protocol: getCurrentProtocol(),
         slaveAddress: state.slaveAddress.value,
         functionCode: readFC,
         startAddress: physicalAddress,
@@ -244,22 +255,48 @@ export function useModbusActions(state: ReturnType<typeof useModbusState>, lates
 
     state.isBlockLoading.value = true;
 
+    let cleanup: (() => void) | null = null;
     try {
       const physicalAddress = state.useBase1.value ? Math.max(0, state.startAddress.value - 1) : state.startAddress.value;
       const readFC = allowedCodes.includes(ModbusFunctionCode.READ_INPUT_REGISTERS)
         ? ModbusFunctionCode.READ_INPUT_REGISTERS
         : ModbusFunctionCode.READ_HOLDING_REGISTERS;
 
+      const stopWatch = watch(() => deviceStore.modbusLogs[0]?.id, () => {
+        const latest = deviceStore.modbusLogs[0];
+        if (!state.isBlockWriteShow.value) {
+          cleanup?.();
+          return;
+        }
+        if (latest?.direction === 'rx' && latest.parsed?.registers) {
+          cleanup?.();
+          syncBlockValues();
+        }
+      });
+
+      const fallbackTimer = window.setTimeout(() => {
+        cleanup?.();
+        if (state.isBlockLoading.value) {
+          state.isBlockLoading.value = false;
+          showToast('区块初始值读取超时，请手动填写', 'info');
+        }
+      }, 3000);
+
+      cleanup = () => {
+        window.clearTimeout(fallbackTimer);
+        stopWatch();
+        cleanup = null;
+      };
+
       await deviceStore.sendCommand({
-        protocol: ProtocolType.MODBUS_RTU,
+        protocol: getCurrentProtocol(),
         slaveAddress: state.slaveAddress.value,
         functionCode: readFC,
         startAddress: physicalAddress,
         quantity: reg.count || 1
       });
-
-      setTimeout(() => syncBlockValues(), 800);
     } catch (e) {
+      cleanup?.();
       showToast('区块初始值读取失败，请手动填写', 'info');
       state.isBlockLoading.value = false;
     }
@@ -315,7 +352,7 @@ export function useModbusActions(state: ReturnType<typeof useModbusState>, lates
       state.lastSentContext.value = { fc: ModbusFunctionCode.WRITE_MULTIPLE_REGISTERS, addr: physicalAddress, time: Date.now() };
 
       await deviceStore.sendCommand({
-        protocol: ProtocolType.MODBUS_RTU,
+        protocol: getCurrentProtocol(),
         slaveAddress: state.slaveAddress.value,
         functionCode: ModbusFunctionCode.WRITE_MULTIPLE_REGISTERS,
         startAddress: physicalAddress,

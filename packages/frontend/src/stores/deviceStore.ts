@@ -302,11 +302,13 @@ export const useDeviceStore = defineStore('device', () => {
                     bridgeTransport.value.onData(handleData);
                 }
                 // 构造桥接配置，强制指定协议：BACnet IP 使用 UDP 转发，其余遵循网关配置
-                const bridgeConfig = {
-                    ...gatewayOptions.value,
-                    protocol: protocol.toLowerCase().includes('bacnet') ? 'udp' : gatewayOptions.value.protocol
+                const bridgeConfig: GlobalConnectionConfig = {
+                    bridge: {
+                        protocol: protocol.toLowerCase().includes('bacnet') ? 'udp' : gatewayOptions.value.protocol,
+                        tcpTarget: gatewayOptions.value.tcpTarget
+                    }
                 };
-                await bridgeTransport.value.connect(bridgeConfig as any);
+                await bridgeTransport.value.connect(bridgeConfig);
                 connectedRef.value = true;
                 return;
             }

@@ -7,6 +7,7 @@ import BacnetPanel from "@/components/bacnet/index.vue";
 import RawSerialPanel from "@/components/raw/index.vue";
 import ProfileLibraryView from "@/views/ProfileLibraryView.vue";
 import GatewayConsoleView from "@/views/GatewayConsoleView.vue";
+import MqttDebuggerPanel from "@/components/mqtt/index.vue";
 
 const currentView = ref(new URLSearchParams(window.location.search).get("view") || "modbus");
 
@@ -30,6 +31,8 @@ const pageTitle = computed(() => {
       return "点表库管理";
     case "gateway":
       return "AnyPort 网关控制台";
+    case "mqtt":
+      return "MQTT 调试";
     default:
       return "控制台";
   }
@@ -71,6 +74,7 @@ const pageTitle = computed(() => {
             <BacnetPanel v-else-if="currentView === 'bacnet'" />
             <ProfileLibraryView v-else-if="currentView === 'profiles'" />
             <GatewayConsoleView v-else-if="currentView === 'gateway'" />
+            <MqttDebuggerPanel v-else-if="currentView === 'mqtt'" />
             <div v-else class="placeholder-view">
               <h3>功能开发中...</h3>
             </div>

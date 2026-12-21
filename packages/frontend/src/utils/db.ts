@@ -30,10 +30,15 @@ interface AnyPortDB extends DBSchema {
         };
         indexes: { 'by-timestamp': number; 'by-device': string; 'by-slave': number };
     };
+    mqtt_connections: {
+        key: string;
+        value: any;
+        indexes: { 'by-updated': number };
+    };
 }
 
 const DB_NAME = 'anyport-profiles';
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 
 const dbPromise = openDB<AnyPortDB>(DB_NAME, DB_VERSION, {
     upgrade(db, oldVersion, _newVersion, transaction) {
@@ -53,6 +58,12 @@ const dbPromise = openDB<AnyPortDB>(DB_NAME, DB_VERSION, {
             const store = transaction.objectStore('history_data');
             if (!store.indexNames.contains('by-slave')) {
                 store.createIndex('by-slave', 'slaveAddr');
+            }
+        }
+        if (oldVersion < 5) {
+            if (!db.objectStoreNames.contains('mqtt_connections')) {
+                const store = db.createObjectStore('mqtt_connections', { keyPath: 'id' });
+                store.createIndex('by-updated', 'updatedAt');
             }
         }
 
@@ -120,5 +131,17 @@ export const historyDb = {
             await tx.done;
         }
     }
+};
+
+export const mqttDb = {
+    async getAll() {
+        return (await dbPromise).getAllFromIndex('mqtt_connections', 'by-updated');
+    },
+    async save(conn: any) {
+        return (await dbPromise).put('mqtt_connections', conn);
+    },
+    async delete(id: string) {
+        return (await dbPromise).delete('mqtt_connections', id);
+    },
 };
 

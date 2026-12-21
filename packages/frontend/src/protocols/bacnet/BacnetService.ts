@@ -248,7 +248,24 @@ export class BacnetService {
                                     value = BACNET_OBJECT_TYPE_NAMES[valNum] || value;
                                 }
                             } else if (tag === BacnetApplicationTag.BitString) {
-                                value = "{false,false,false,false}";
+                                const isExtLen = (tagByte & 0x07) === 5;
+                                const len = isExtLen ? parseInt(rawVal.substring(2, 4), 16) : (tagByte & 0x07);
+                                const dataOffset = isExtLen ? 4 : 2;
+                                const content = rawVal.substring(dataOffset, dataOffset + len * 2);
+                                if (content.length >= 2) {
+                                    const unusedBits = parseInt(content.substring(0, 2), 16) & 0x07;
+                                    const totalBits = Math.max(0, ((content.length - 2) / 2) * 8 - unusedBits);
+                                    const bits: boolean[] = [];
+                                    for (let b = 0; b < totalBits; b++) {
+                                        const byteIdx = 1 + Math.floor(b / 8);
+                                        const byteVal = parseInt(content.substring(byteIdx * 2, byteIdx * 2 + 2), 16);
+                                        const bitMask = 1 << (7 - (b % 8));
+                                        bits.push((byteVal & bitMask) !== 0);
+                                    }
+                                    value = `{${bits.join(',')}}`;
+                                } else {
+                                    value = "{}";
+                                }
                             } else if (tag === BacnetApplicationTag.ObjectIdentifier) {
                                 const fullId = parseInt(rawVal.substring(2, 10), 16);
                                 const tId = (fullId >> 22) & 0x3FF;

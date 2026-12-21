@@ -40,7 +40,7 @@ export enum ModbusFunctionCode {
  * Modbus RTU 命令
  */
 export interface ModbusRtuCommand extends ProtocolCommand {
-    protocol: ProtocolType.MODBUS_RTU;
+    protocol: ProtocolType.MODBUS_RTU | ProtocolType.MODBUS_TCP;
     /** 从站地址 (1-247) */
     slaveAddress: number;
     /** 功能码 */

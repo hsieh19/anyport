@@ -23,7 +23,8 @@ export class MqttTransport implements IMqttTransport {
   private gatewayStatusCallback: ((info: GatewayStatusInfo) => void) | null = null;
 
   private currentConfig: ConnectionConfig | null = null;
-  private currentSessionId: string | null = null;
+  /** 活跃的请求会话表 (sessionId -> timestamp)，支持并发 Ping 与 Modbus 请求而不互相覆盖 */
+  private pendingSessions = new Map<string, number>();
 
   get isConnected(): boolean {
     return this._isConnected;
@@ -149,7 +150,7 @@ export class MqttTransport implements IMqttTransport {
     const client = this.client;
     this.client = null;
     this.currentConfig = null;
-    this.currentSessionId = null;
+    this.pendingSessions.clear();
 
     if (!client) {
       if (this._isConnected) {
@@ -225,7 +226,7 @@ export class MqttTransport implements IMqttTransport {
 
     const { siteId, gatewayId } = this.currentConfig.mqtt;
     const sessionId = this.createSessionId();
-    this.currentSessionId = sessionId;
+    this.trackSession(sessionId);
 
     const prefix = this.topicPrefix;
     const topic = `${prefix}/${siteId}/${gatewayId}/request/${sessionId}`;
@@ -251,7 +252,7 @@ export class MqttTransport implements IMqttTransport {
 
     const { siteId, gatewayId } = this.currentConfig.mqtt;
     const sessionId = this.createSessionId();
-    this.currentSessionId = sessionId;
+    this.trackSession(sessionId);
 
     const prefix = this.topicPrefix;
     const topic = `${prefix}/${siteId}/${gatewayId}/request/${sessionId}`;
@@ -364,9 +365,10 @@ export class MqttTransport implements IMqttTransport {
       }
 
       const sessionId = message.sessionId;
-      if (!sessionId || (this.currentSessionId && sessionId !== this.currentSessionId)) {
+      if (!sessionId || !this.pendingSessions.has(sessionId)) {
         return;
       }
+      this.pendingSessions.delete(sessionId);
 
       if (message.type === 'ping') {
         if (this.pingCallback) {
@@ -412,7 +414,7 @@ export class MqttTransport implements IMqttTransport {
 
     const { siteId, gatewayId } = this.currentConfig.mqtt;
     const sessionId = this.createSessionId();
-    this.currentSessionId = sessionId;
+    this.trackSession(sessionId);
 
     const prefix = this.topicPrefix;
     const topic = `${prefix}/${siteId}/${gatewayId}/request/${sessionId}`;
@@ -454,6 +456,16 @@ export class MqttTransport implements IMqttTransport {
   }
 
 
+
+  private trackSession(sessionId: string): void {
+    const now = Date.now();
+    for (const [id, ts] of this.pendingSessions) {
+      if (now - ts > 60000) {
+        this.pendingSessions.delete(id);
+      }
+    }
+    this.pendingSessions.set(sessionId, now);
+  }
 
   private createSessionId(): string {
     return generateUUID();
