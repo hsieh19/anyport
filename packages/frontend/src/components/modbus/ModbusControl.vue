@@ -405,7 +405,10 @@ const handleAddToCollection = () => {
             state.manualDataType.value === "string" &&
             state.runMode.value === "manual"
               ? "写入文本"
-              : "写入值"
+              : state.runMode.value === "auto" &&
+                  state.currentRegisterObj.value?.unit
+                ? `写入值 (${state.currentRegisterObj.value.unit})`
+                : "写入值"
           }}</label>
           <!-- 场景 1: 自动模式且有点表 Mapping -->
           <select
@@ -431,8 +434,7 @@ const handleAddToCollection = () => {
             v-else
             type="number"
             v-model="state.writeValue.value"
-            min="0"
-            max="65535"
+            step="any"
           />
         </div>
 

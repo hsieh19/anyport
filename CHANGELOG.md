@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.5.1] - 2026-12-23
+
+### Fixed
+
+- **Modbus 自动模式写入倍率反向换算 (`modbusUtils.ts`, `useModbusActions.ts`, `ModbusControl.vue`)**:
+  - 新增 `applyWriteScale` 与 `applyReadScale` 对称换算函数，修复点表自动模式下写入带 `scale` 倍率的寄存器时未按 `输入值 / scale` 反向换算导致下发原值越界的问题（如 `scale: 0.1` 输入 `30` 现在自动换算为 `300` 预览与下发），并跳过 `mapping`、`coil`、`discrete_input` 与 `string` 类型。
+  - 区块写入 `syncBlockValues` 与 `executeBlockWrite` 成对接入 `applyReadScale` / `applyWriteScale`，保持表单回填与下发一致。
+  - 修复写入框因默认 `step="1"` 与 `min="0"` 无法输入小数（如 `26.5`）和负数的问题，自动模式下标签与写入确认弹窗同步展示寄存器单位或映射名称。
+  - 补充 `modbusUtils.test.ts` 中正/负小数与边界条件的读写倍率对称单元测试。
+
 ## [1.5.0] - 2026-12-22
 
 ### Added

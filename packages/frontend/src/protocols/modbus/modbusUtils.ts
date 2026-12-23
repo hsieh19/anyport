@@ -58,6 +58,35 @@ export function getModbusOffset(addr: number | string, _fc: number | string): nu
 }
 
 /**
+ * 判断寄存器是否适用数值倍率换算 (排除位开关、字符串、枚举映射与无效倍率)
+ */
+function shouldApplyScale(regObj: any): boolean {
+  if (!regObj) return false;
+  if (regObj.mapping && Object.keys(regObj.mapping).length > 0) return false;
+  const type = regObj.data_type || 'uint16';
+  if (type === 'coil' || type === 'discrete_input' || type === 'string') return false;
+  return typeof regObj.scale === 'number' && Number.isFinite(regObj.scale) && regObj.scale !== 0 && regObj.scale !== 1;
+}
+
+/**
+ * 写入反向倍率换算：将界面输入的实际工程值转换为协议原始数值字符串 (输入值 / scale)
+ */
+export function applyWriteScale(valStr: string, regObj: any): string {
+  if (!shouldApplyScale(regObj)) return valStr;
+  const num = parseFloat(valStr);
+  if (isNaN(num)) return valStr;
+  return String(num / regObj.scale);
+}
+
+/**
+ * 读取正向倍率换算：将协议原始数值转换为界面展示/编辑的实际工程值 (原始值 * scale)
+ */
+export function applyReadScale(rawVal: number, regObj: any, precision: number = 4): number {
+  if (!shouldApplyScale(regObj)) return rawVal;
+  return parseFloat((rawVal * regObj.scale).toFixed(precision));
+}
+
+/**
  * 将输入值根据类型转换成 Modbus 寄存器数组 (16位)
  */
 export function encodeValue(valStr: string, dataType: string, endian: string = 'ABCD'): number[] {

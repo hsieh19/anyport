@@ -6,6 +6,8 @@ import {
   ModbusFunctionCode, 
   type ModbusRtuCommand, 
   encodeValue,
+  applyWriteScale,
+  applyReadScale,
   getModbusOffset,
   normalizeFuncCodes,
   getExtendedValue
@@ -69,9 +71,20 @@ export function useModbusActions(state: ReturnType<typeof useModbusState>, lates
     const isSingle = [ModbusFunctionCode.WRITE_SINGLE_COIL, ModbusFunctionCode.WRITE_SINGLE_REGISTER].includes(state.functionCode.value);
 
     if (runMode === 'auto' && reg) {
-      const valStr = (isSingle ? String(state.writeValue.value) : state.writeValues.value.split(',')[0]) || '0';
       const defaultEndian = state.selectedProfile.value?.data.protocol_summary.default_endian || 'ABCD';
-      return encodeValue(valStr, reg.data_type || 'uint16', reg.endian || defaultEndian);
+      const dataType = reg.data_type || 'uint16';
+      const endian = reg.endian || defaultEndian;
+      if (isSingle) {
+        const scaledVal = applyWriteScale(String(state.writeValue.value ?? '0'), reg);
+        return encodeValue(scaledVal, dataType, endian);
+      }
+      const valStrs = state.writeValues.value.split(',').filter(s => s.trim() !== '');
+      let allRegs: number[] = [];
+      valStrs.forEach(s => {
+        const scaledVal = applyWriteScale(s.trim(), reg);
+        allRegs = allRegs.concat(encodeValue(scaledVal, dataType, endian));
+      });
+      return allRegs;
     }
 
     const type = state.manualDataType.value;
@@ -207,10 +220,20 @@ export function useModbusActions(state: ReturnType<typeof useModbusState>, lates
       ? ModbusFunctionCode.READ_COILS
       : ModbusFunctionCode.READ_HOLDING_REGISTERS;
 
+    const rawNewValue = isSingle ? String(state.writeValue.value) : state.writeValues.value;
+    let displayNewValue = rawNewValue;
+    if (state.runMode.value === 'auto' && reg) {
+      if (isSingle && reg.mapping && reg.mapping[rawNewValue] !== undefined) {
+        displayNewValue = `${reg.mapping[rawNewValue]} (${rawNewValue})`;
+      } else if (reg.unit) {
+        displayNewValue = `${rawNewValue} ${reg.unit}`;
+      }
+    }
+
     state.pendingWriteInfo.value = {
       regName: reg ? reg.name : '未知寄存器',
       address: state.startAddress.value,
-      newValue: isSingle ? String(state.writeValue.value) : state.writeValues.value,
+      newValue: displayNewValue,
       oldValue: '读取中...',
       type: reg?.data_type || 'int16'
     };
@@ -319,7 +342,7 @@ export function useModbusActions(state: ReturnType<typeof useModbusState>, lates
         const subOffset = f.offset || 0;
         const rawValue = getExtendedValue(allVals, subOffset, f.data_type || 'uint16', f.endian || defaultEndian);
         if (rawValue !== null) {
-          state.blockFieldValues.value[f.name] = rawValue;
+          state.blockFieldValues.value[f.name] = applyReadScale(rawValue, f);
         }
       });
     } finally {
@@ -339,7 +362,8 @@ export function useModbusActions(state: ReturnType<typeof useModbusState>, lates
       reg.block_fields.forEach((f: any) => {
         const userVal = state.blockFieldValues.value[f.name];
         if (userVal === undefined || userVal === null) return;
-        const encoded = encodeValue(String(userVal), f.data_type || 'uint16', f.endian || defaultEndian);
+        const scaledVal = applyWriteScale(String(userVal), f);
+        const encoded = encodeValue(scaledVal, f.data_type || 'uint16', f.endian || defaultEndian);
         const subOffset = f.offset || 0;
         encoded.forEach((word: number, wordIndex: number) => {
           if (subOffset + wordIndex < count) {

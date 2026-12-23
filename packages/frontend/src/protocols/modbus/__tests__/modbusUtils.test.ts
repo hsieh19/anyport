@@ -3,6 +3,8 @@ import {
   normalizeFuncCodes,
   getModbusOffset,
   encodeValue,
+  applyWriteScale,
+  applyReadScale,
   getExtendedValue,
   parseAutoValue,
 } from '../modbusUtils';
@@ -72,5 +74,20 @@ describe('modbusUtils', () => {
         0
       )
     ).toBe('[电压: 220 V] [状态: ON]');
+  });
+
+  it('applies symmetric write/read scale conversion safely', () => {
+    const tempReg = { data_type: 'int16', scale: 0.1, unit: '℃' };
+    expect(encodeValue(applyWriteScale('30', tempReg), 'int16')).toEqual([300]);
+    expect(encodeValue(applyWriteScale('26.3', tempReg), 'int16')).toEqual([263]);
+    expect(encodeValue(applyWriteScale('-5.5', tempReg), 'int16')).toEqual([(-55) & 0xFFFF]);
+    expect(applyReadScale(263, tempReg)).toBe(26.3);
+    expect(applyReadScale(-55, tempReg)).toBe(-5.5);
+
+    // mapping、coil、string、scale=0/1 不应被缩放
+    expect(applyWriteScale('1', { data_type: 'uint16', scale: 0.1, mapping: { '0': '关', '1': '开' } })).toBe('1');
+    expect(applyWriteScale('1', { data_type: 'coil', scale: 0.1 })).toBe('1');
+    expect(applyWriteScale('12', { data_type: 'uint16', scale: 0 })).toBe('12');
+    expect(applyReadScale(1, { data_type: 'uint16', scale: 0.1, mapping: { '1': '开' } })).toBe(1);
   });
 });
