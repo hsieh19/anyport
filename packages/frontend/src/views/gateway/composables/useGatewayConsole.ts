@@ -428,15 +428,25 @@ export function useGatewayConsole() {
     form.wifi.password = c.wifi?.password || '';
     const isStatic = !!(c.wifi?.ip && c.wifi?.mask) || !!s.wifiIsStatic;
     form.wifiIpMode = isStatic ? 'static' : 'dhcp';
-    form.wifi.ip = s.wifiIp && s.wifiIp !== '0.0.0.0' ? s.wifiIp : c.wifi?.ip || '';
-    form.wifi.mask = s.wifiMask || c.wifi?.mask || '';
-    form.wifi.gateway = s.wifiGw || c.wifi?.gateway || '';
-    form.wifi.dns = s.wifiDns && s.wifiDns !== '0.0.0.0' ? s.wifiDns : c.wifi?.dns || '';
+    if (isStatic) {
+      form.wifi.ip = c.wifi?.ip || '';
+      form.wifi.mask = c.wifi?.mask || '';
+      form.wifi.gateway = c.wifi?.gateway || '';
+      form.wifi.dns = c.wifi?.dns || '';
+    } else {
+      const showRuntime = !!s.wifiConnected;
+      form.wifi.ip = showRuntime && s.wifiIp && s.wifiIp !== '0.0.0.0' ? s.wifiIp : '';
+      form.wifi.mask = showRuntime ? s.wifiMask || '' : '';
+      form.wifi.gateway = showRuntime ? s.wifiGw || '' : '';
+      form.wifi.dns = showRuntime && s.wifiDns && s.wifiDns !== '0.0.0.0' ? s.wifiDns : '';
+    }
 
-    form.eth.ip = s.ethIp && s.ethIp !== '0.0.0.0' ? s.ethIp : c.eth?.ip || '';
-    form.eth.mask = s.ethMask && s.ethMask !== '0.0.0.0' ? s.ethMask : c.eth?.mask || '';
-    form.eth.gateway = s.ethGw && s.ethGw !== '0.0.0.0' ? s.ethGw : c.eth?.gateway || '';
-    form.eth.dns = s.ethDns && s.ethDns !== '0.0.0.0' ? s.ethDns : c.eth?.dns || '';
+    // W5500 仅支持静态 IP (固件无以太网 DHCP)，表单严格以持久化配置为准，
+    // 避免未配置时回填网卡库推算的伪地址 (如网关 0.0.0.1) 并被保存回设备
+    form.eth.ip = c.eth?.ip || '';
+    form.eth.mask = c.eth?.mask || '';
+    form.eth.gateway = c.eth?.gateway || '';
+    form.eth.dns = c.eth?.dns || '';
 
     form.mqtt.host = c.mqtt?.host || '';
     form.mqtt.port = c.mqtt?.port || 443;
